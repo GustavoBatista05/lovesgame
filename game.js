@@ -1,491 +1,418 @@
-const canvas = document.getElementById('gameCanvas');
+const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 
-// Elementos de UI
-const monthDisplay = document.getElementById('month-display');
-const patienceBar = document.getElementById('patience-bar');
-const courageBar = document.getElementById('courage-bar');
-const statusMessage = document.getElementById('status-message');
-
+// Telas
 const startScreen = document.getElementById('start-screen');
+const gameScreen = document.getElementById('game-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
 const victoryScreen = document.getElementById('victory-screen');
-const finalScoreEl = document.getElementById('final-score');
 
-const startBtn = document.getElementById('start-btn');
-const retryBtn = document.getElementById('retry-btn');
-const replayBtn = document.getElementById('replay-btn');
+// HUD
+const monthDisplay = document.getElementById('month-display');
+const livesDisplay = document.getElementById('lives-display');
+const progressBar = document.getElementById('progress-bar');
+const monthBanner = document.getElementById('month-banner');
+const failMonthSpan = document.getElementById('fail-month');
+const gameoverReason = document.getElementById('gameover-reason');
 
-// Controles Mobile
-const btnUp = document.getElementById('btn-up');
-const btnDown = document.getElementById('btn-down');
-const btnHug = document.getElementById('btn-hug');
+// Botões
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('retry-btn').addEventListener('click', startGame);
+document.getElementById('play-again-btn').addEventListener('click', startGame);
 
-// Narrativa dos 12 meses de "apenas ficantes"
-const monthStories = [
-    { month: 1, title: "Mês 1 — Primeiros Encontros", text: "Gustavo: 'A gente tá só ficando, né? Sem rótulos...' | Letícia apenas sorri com calma." },
-    { month: 2, title: "Mês 2 — Conversas de Madrugada", text: "Eles conversam todos os dias, mas o Gustavo ainda trava na hora de falar sério." },
-    { month: 3, title: "Mês 3 — Ciúmes Disfarçado", text: "Gustavo age como namorado, mas diz que 'ainda precisa pensar melhor'." },
-    { month: 4, title: "Mês 4 — Rotina de Casal", text: "Todo mundo já acha que eles namoram... menos o próprio Gustavo." },
-    { month: 5, title: "Mês 5 — O Medo de Errar", text: "A insegurança bate forte, mas a presença leve da Letícia acalma tudo." },
-    { month: 6, title: "Mês 6 — Meio Ano Ficando!", text: "6 meses! Qualquer outra teria desistido, mas a Letícia continua ali, firme." },
-    { month: 7, title: "Mês 7 — Olhares que Dizem Tudo", text: "Cada saída deixa mais óbvio que o sentimento já é gigante." },
-    { month: 8, title: "Mês 8 — Quase Lá...", text: "Gustavo ensaia o pedido no espelho, mas a timidez vence de novo." },
-    { month: 9, title: "Mês 9 — Paciência de Ouro", text: "Letícia mostra que amor de verdade não apressa, apenas acolhe." },
-    { month: 10, title: "Mês 10 — As Dúvidas Diminuem", text: "As inseguranças do Gustavo finalmente começam a perder força." },
-    { month: 11, title: "Mês 11 — Contagem Regressiva", text: "Falta pouco! O coração do Gustavo já sabe a resposta." },
-    { month: 12, title: "Mês 12 — 365 Dias Depois!", text: "Último mês! Hora de vencer a insegurança de vez e pedir em namoro!" }
-];
+// Controles
+const touchLeft = document.getElementById('touch-left');
+const touchRight = document.getElementById('touch-right');
 
-// Estado do jogo
-let gameState = 'START'; // START, PLAYING, GAMEOVER, VICTORY
-let animationId = null;
-let lastTime = 0;
+let moveLeft = false;
+let moveRight = false;
 
-const state = {
-    elapsedSeconds: 0,
-    totalDuration: 60, // 60 segundos = 12 meses (5s por mês)
-    currentMonth: 1,
-    patience: 100,
-    courage: 10,
-    memoriesCollected: 0,
-    hugCooldown: 0,
-    spawnTimer: 0,
-    particles: [],
-    items: [],
-    waves: []
-};
+// Eventos de toque (Mobile)
+touchLeft.addEventListener('touchstart', (e) => { e.preventDefault(); moveLeft = true; }, { passive: false });
+touchLeft.addEventListener('touchend', (e) => { e.preventDefault(); moveLeft = false; });
+touchRight.addEventListener('touchstart', (e) => { e.preventDefault(); moveRight = true; }, { passive: false });
+touchRight.addEventListener('touchend', (e) => { e.preventDefault(); moveRight = false; });
 
-// Personagem Letícia (controlável)
-const leticia = {
-    x: 115,
-    y: 220,
-    radius: 26,
-    speed: 310,
-    vy: 0
-};
+// Suporte a mouse e teclado também para testes
+touchLeft.addEventListener('mousedown', () => moveLeft = true);
+touchLeft.addEventListener('mouseup', () => moveLeft = false);
+touchLeft.addEventListener('mouseleave', () => moveLeft = false);
 
-// Personagem Gustavo (do lado direito, esperando coragem)
-const gustavo = {
-    x: 745,
-    y: 220,
-    radius: 28,
-    bobOffset: 0
-};
-
-// Controles de teclado
-const keys = {
-    ArrowUp: false,
-    ArrowDown: false,
-    KeyW: false,
-    KeyS: false
-};
+touchRight.addEventListener('mousedown', () => moveRight = true);
+touchRight.addEventListener('mouseup', () => moveRight = false);
+touchRight.addEventListener('mouseleave', () => moveRight = false);
 
 window.addEventListener('keydown', (e) => {
-    if (e.code in keys) {
-        keys[e.code] = true;
-        e.preventDefault();
-    }
-    if (e.code === 'Space' && gameState === 'PLAYING') {
-        e.preventDefault();
-        triggerPatienceWave();
-    }
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight = true;
 });
 
 window.addEventListener('keyup', (e) => {
-    if (e.code in keys) {
-        keys[e.code] = false;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight = false;
+});
+
+// Nomes dos 12 meses de espera
+const monthLabels = [
+    "Mês 1: Só ficando...",
+    "Mês 2: 'Não tô pronto ainda'",
+    "Mês 3: 'Vamos com calma'",
+    "Mês 4: Sinais mistos do Gustavo",
+    "Mês 5: Amigas perguntando 'e aí?'",
+    "Mês 6: Meio ano de paciência!",
+    "Mês 7: 'Gosto muito de você, mas...'",
+    "Mês 8: Haja coração, Letícia!",
+    "Mês 9: Quase lá, respira fundo",
+    "Mês 10: O Gustavo pensando demais",
+    "Mês 11: Últimos testes de paciência",
+    "Mês 12: Janeiro chegou! Coragem!"
+];
+
+// Frases dos obstáculos (Indecisões do Gustavo) e Bônus (Carinho/Paciência)
+const obstaclesCatalog = [
+    { emoji: "🤔", label: "Indecisão" },
+    { emoji: "😰", label: "Insegurança" },
+    { emoji: "🐢", label: "'Vamos com calma'" },
+    { emoji: "💭", label: "Medo de errar" },
+    { emoji: "🙈", label: "Enrolação" }
+];
+
+const bonusCatalog = [
+    { emoji: "🌻", label: "Girassol (+Paciência)", points: 4 },
+    { emoji: "💛", label: "Carinho (+Coragem)", points: 5 },
+    { emoji: "🐱", label: "Mimo (+Amor)", points: 4 }
+];
+
+// Estado do Jogo
+let gameRunning = false;
+let animationId = null;
+let lastTime = 0;
+let spawnTimer = 0;
+let progress = 0; // 0 a 120 (cada 10 = 1 mês)
+let lives = 3;
+let items = [];
+let floatingTexts = [];
+let gustavoPulse = 0;
+
+const player = {
+    x: 0,
+    y: 0,
+    width: 54,
+    height: 54,
+    speed: 330,
+    invulnerable: 0
+};
+
+function resizeCanvas() {
+    const container = document.getElementById('game-container');
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+    player.y = canvas.height - 95;
+    if (player.x === 0) {
+        player.x = canvas.width / 2;
     }
-});
+}
 
-// Botões mobile
-btnUp.addEventListener('touchstart', (e) => { e.preventDefault(); keys.ArrowUp = true; });
-btnUp.addEventListener('touchend', () => { keys.ArrowUp = false; });
-btnDown.addEventListener('touchstart', (e) => { e.preventDefault(); keys.ArrowDown = true; });
-btnDown.addEventListener('touchend', () => { keys.ArrowDown = false; });
-btnHug.addEventListener('click', () => {
-    if (gameState === 'PLAYING') triggerPatienceWave();
-});
+window.addEventListener('resize', resizeCanvas);
 
-// Iniciar / Reiniciar
-startBtn.addEventListener('click', startGame);
-retryBtn.addEventListener('click', startGame);
-replayBtn.addEventListener('click', startGame);
+function showScreen(screen) {
+    [startScreen, gameScreen, gameoverScreen, victoryScreen].forEach(s => s.classList.remove('active'));
+    screen.classList.add('active');
+}
 
 function startGame() {
-    state.elapsedSeconds = 0;
-    state.currentMonth = 1;
-    state.patience = 100;
-    state.courage = 10;
-    state.memoriesCollected = 0;
-    state.hugCooldown = 0;
-    state.spawnTimer = 0;
-    state.particles = [];
-    state.items = [];
-    state.waves = [];
+    resizeCanvas();
+    showScreen(gameScreen);
 
-    leticia.y = canvas.height / 2;
-    gustavo.y = canvas.height / 2;
+    progress = 0;
+    lives = 3;
+    items = [];
+    floatingTexts = [];
+    spawnTimer = 0;
+    moveLeft = false;
+    moveRight = false;
 
-    startScreen.classList.remove('active');
-    gameoverScreen.classList.remove('active');
-    victoryScreen.classList.remove('active');
+    player.x = canvas.width / 2;
+    player.y = canvas.height - 95;
+    player.invulnerable = 0;
 
-    updateMonthUI(1);
     updateHUD();
-
-    gameState = 'PLAYING';
+    gameRunning = true;
     lastTime = performance.now();
+
     if (animationId) cancelAnimationFrame(animationId);
     animationId = requestAnimationFrame(gameLoop);
 }
 
-function triggerPatienceWave() {
-    if (state.hugCooldown > 0) return;
+function updateHUD() {
+    const currentMonth = Math.min(12, Math.floor(progress / 10) + 1);
+    monthDisplay.textContent = `${currentMonth} / 12`;
+    monthBanner.textContent = monthLabels[currentMonth - 1];
 
-    state.hugCooldown = 1.6; // 1.6s de recarga
-    state.waves.push({
-        x: leticia.x + 20,
-        y: leticia.y,
-        radius: 15,
-        maxRadius: 210,
-        alpha: 0.9
-    });
+    const hearts = "💛".repeat(Math.max(0, lives)) + "🤍".repeat(Math.max(0, 3 - lives));
+    livesDisplay.textContent = hearts;
 
-    spawnFloatingText(leticia.x, leticia.y - 35, "Calma, eu espero 💛", "#d97706");
+    const pct = Math.min(100, (progress / 120) * 100);
+    progressBar.style.width = `${pct}%`;
 }
 
 function spawnItem() {
-    const margin = 52;
-    const y = margin + Math.random() * (canvas.height - margin * 2);
-    const difficulty = 1 + (state.currentMonth * 0.06);
+    const currentMonth = Math.floor(progress / 10) + 1;
+    // Chance de 32% de vir um item bom (girassol/coração) e 68% obstáculo de indecisão
+    const isBonus = Math.random() < 0.32;
+    const margin = 36;
+    const x = margin + Math.random() * (canvas.width - margin * 2);
 
-    // 55% chances de item bom, 45% de dúvida/insegurança do Gustavo
-    const isPositive = Math.random() < 0.55;
+    // Velocidade aumenta suavemente conforme os meses passam
+    const baseSpeed = 190 + currentMonth * 16 + Math.random() * 60;
 
-    if (isPositive) {
-        const goodTypes = [
-            { kind: 'sunflower', emoji: '🌻', label: '+Coragem', speed: 190 * difficulty, radius: 20 },
-            { kind: 'heart', emoji: '💛', label: '+Paciência', speed: 210 * difficulty, radius: 19 },
-            { kind: 'date', emoji: '🍦', label: 'Rolê Juntos!', speed: 200 * difficulty, radius: 20 }
-        ];
-        const chosen = goodTypes[Math.floor(Math.random() * goodTypes.length)];
-        state.items.push({
-            x: gustavo.x - 30,
-            y,
-            positive: true,
-            ...chosen
+    if (isBonus) {
+        const template = bonusCatalog[Math.floor(Math.random() * bonusCatalog.length)];
+        items.push({
+            x,
+            y: -30,
+            radius: 22,
+            speed: baseSpeed * 0.9,
+            type: 'bonus',
+            emoji: template.emoji,
+            label: template.label,
+            points: template.points
         });
     } else {
-        const doubtTypes = [
-            { kind: 'indecision', emoji: '💭', text: 'E se...?', speed: 215 * difficulty, radius: 22 },
-            { kind: 'insecurity', emoji: '🌧️', text: 'Insegurança', speed: 235 * difficulty, radius: 22 },
-            { kind: 'excuse', emoji: '🐢', text: 'Sem rótulos', speed: 195 * difficulty, radius: 22 }
-        ];
-        const chosen = doubtTypes[Math.floor(Math.random() * doubtTypes.length)];
-        state.items.push({
-            x: gustavo.x - 30,
-            y,
-            positive: false,
-            ...chosen
+        const template = obstaclesCatalog[Math.floor(Math.random() * obstaclesCatalog.length)];
+        items.push({
+            x,
+            y: -30,
+            radius: 23,
+            speed: baseSpeed,
+            type: 'obstacle',
+            emoji: template.emoji,
+            label: template.label
         });
     }
 }
 
-function spawnFloatingText(x, y, text, color) {
-    state.particles.push({
+function addFloatingText(x, y, text, color) {
+    floatingTexts.push({
         x,
         y,
         text,
         color,
         alpha: 1,
-        vy: -38
+        vy: -55
     });
 }
 
-function updateMonthUI(month) {
-    const info = monthStories[Math.min(month - 1, 11)];
-    monthDisplay.textContent = `Mês ${month} / 12`;
-    statusMessage.textContent = `${info.title}: ${info.text}`;
-}
-
-function updateHUD() {
-    patienceBar.style.width = `${Math.max(0, Math.min(100, state.patience))}%`;
-    courageBar.style.width = `${Math.max(0, Math.min(100, state.courage))}%`;
-}
-
 function update(dt) {
-    state.elapsedSeconds += dt;
+    // Avanço natural do tempo (1 ano = ~30 segundos jogando + bônus aceleram)
+    progress += dt * 3.6;
 
-    if (state.hugCooldown > 0) {
-        state.hugCooldown = Math.max(0, state.hugCooldown - dt);
-    }
-
-    // Cálculo do mês atual (1 a 12)
-    const computedMonth = Math.min(12, Math.floor((state.elapsedSeconds / state.totalDuration) * 12) + 1);
-    if (computedMonth !== state.currentMonth) {
-        state.currentMonth = computedMonth;
-        updateMonthUI(state.currentMonth);
-        spawnFloatingText(canvas.width / 2, 70, `📅 Chegamos ao Mês ${state.currentMonth}!`, "#b45309");
-    }
-
-    // Movimento da Letícia
-    let moveDir = 0;
-    if (keys.ArrowUp || keys.KeyW) moveDir -= 1;
-    if (keys.ArrowDown || keys.KeyS) moveDir += 1;
-
-    leticia.y += moveDir * leticia.speed * dt;
-    leticia.y = Math.max(45, Math.min(canvas.height - 45, leticia.y));
-
-    // Movimento suave do Gustavo (acompanha levemente a altura da Letícia, mas hesita)
-    gustavo.bobOffset += dt * 3;
-    const targetY = canvas.height / 2 + Math.sin(gustavo.bobOffset * 0.7) * 95;
-    gustavo.y += (targetY - gustavo.y) * 2.2 * dt;
-
-    // Spawn de itens e pensamentos
-    state.spawnTimer += dt;
-    const spawnInterval = Math.max(0.55, 1.05 - state.currentMonth * 0.035);
-    if (state.spawnTimer >= spawnInterval) {
-        state.spawnTimer = 0;
-        spawnItem();
-    }
-
-    // Atualizar ondas de paciência
-    for (let i = state.waves.length - 1; i >= 0; i--) {
-        const w = state.waves[i];
-        w.radius += 340 * dt;
-        w.alpha -= 1.3 * dt;
-
-        // Dissipa nuvens de insegurança no alcance
-        for (let j = state.items.length - 1; j >= 0; j--) {
-            const item = state.items[j];
-            if (!item.positive) {
-                const dist = Math.hypot(item.x - w.x, item.y - w.y);
-                if (dist <= w.radius + item.radius) {
-                    spawnFloatingText(item.x, item.y, "Dúvida dissipada! ✨", "#10b981");
-                    state.courage = Math.min(100, state.courage + 3);
-                    state.items.splice(j, 1);
-                }
-            }
-        }
-
-        if (w.alpha <= 0 || w.radius >= w.maxRadius) {
-            state.waves.splice(i, 1);
-        }
-    }
-
-    // Atualizar itens
-    for (let i = state.items.length - 1; i >= 0; i--) {
-        const item = state.items[i];
-        item.x -= item.speed * dt;
-
-        // Colisão com a Letícia
-        const dist = Math.hypot(item.x - leticia.x, item.y - leticia.y);
-        if (dist < item.radius + leticia.radius) {
-            if (item.positive) {
-                state.memoriesCollected += 1;
-                state.courage = Math.min(100, state.courage + 6.5);
-                state.patience = Math.min(100, state.patience + 4);
-                spawnFloatingText(leticia.x + 25, leticia.y - 20, item.label, "#ec4899");
-            } else {
-                state.patience -= 16;
-                spawnFloatingText(leticia.x + 25, leticia.y - 20, `Ai! ${item.text}`, "#64748b");
-            }
-            state.items.splice(i, 1);
-            continue;
-        }
-
-        if (item.x < -40) {
-            state.items.splice(i, 1);
-        }
-    }
-
-    // Atualizar textos flutuantes
-    for (let i = state.particles.length - 1; i >= 0; i--) {
-        const p = state.particles[i];
-        p.y += p.vy * dt;
-        p.alpha -= 0.9 * dt;
-        if (p.alpha <= 0) {
-            state.particles.splice(i, 1);
-        }
-    }
-
-    updateHUD();
-
-    // Verificar derrota
-    if (state.patience <= 0) {
-        gameState = 'GAMEOVER';
-        gameoverScreen.classList.add('active');
+    if (progress >= 120) {
+        winGame();
         return;
     }
 
-    // Verificar vitória (completou os 12 meses ou 100% de coragem no último trimestre)
-    if (state.elapsedSeconds >= state.totalDuration || (state.currentMonth >= 11 && state.courage >= 100)) {
-        state.courage = 100;
-        updateHUD();
-        gameState = 'VICTORY';
-        finalScoreEl.textContent = `Memórias & Girassóis Coletados: ${state.memoriesCollected} 🌻`;
-        victoryScreen.classList.add('active');
+    // Movimento da Letícia
+    if (moveLeft) player.x -= player.speed * dt;
+    if (moveRight) player.x += player.speed * dt;
+
+    // Limites da tela
+    const halfW = player.width / 2;
+    if (player.x < halfW + 10) player.x = halfW + 10;
+    if (player.x > canvas.width - halfW - 10) player.x = canvas.width - halfW - 10;
+
+    if (player.invulnerable > 0) {
+        player.invulnerable -= dt;
     }
-}
 
-function drawBackground() {
-    // Céu suave em degradê
-    const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    grad.addColorStop(0, '#fffbeb');
-    grad.addColorStop(1, '#fef3c7');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Spawn de itens
+    const currentMonth = Math.floor(progress / 10) + 1;
+    const spawnInterval = Math.max(0.42, 0.85 - currentMonth * 0.032);
+    spawnTimer += dt;
+    if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        spawnItem();
+    }
 
-    // Linha tracejada conectando Letícia e Gustavo (fio invisível do destino)
-    ctx.save();
-    ctx.beginPath();
-    ctx.setLineDash([8, 8]);
-    ctx.moveTo(leticia.x, leticia.y);
-    ctx.lineTo(gustavo.x, gustavo.y);
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
+    // Atualiza itens caindo
+    for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        item.y += item.speed * dt;
 
-    // Marca d'água do mês atual ao fundo
-    ctx.save();
-    ctx.font = '700 84px Fredoka, sans-serif';
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.09)';
-    ctx.textAlign = 'center';
-    ctx.fillText(`MÊS ${state.currentMonth}`, canvas.width / 2, canvas.height / 2 + 28);
-    ctx.restore();
-}
+        // Colisão simples por distância
+        const dx = item.x - player.x;
+        const dy = item.y - player.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
 
-function drawCharacter(x, y, radius, name, roleTag, bgColor, borderColor, emoji) {
-    ctx.save();
+        if (dist < item.radius + 24) {
+            if (item.type === 'bonus') {
+                progress += item.points;
+                if (lives < 3 && Math.random() < 0.35) {
+                    lives++;
+                    addFloatingText(player.x, player.y - 35, "+1 Paciência 💛", "#E64980");
+                } else {
+                    addFloatingText(player.x, player.y - 35, item.label, "#D97706");
+                }
+                if (navigator.vibrate) navigator.vibrate(25);
+            } else if (player.invulnerable <= 0) {
+                lives--;
+                player.invulnerable = 1.1;
+                addFloatingText(player.x, player.y - 35, item.label + "!", "#C92A2A");
+                if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
 
-    // Sombra
-    ctx.beginPath();
-    ctx.ellipse(x, y + radius + 8, radius * 0.75, 7, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(120, 90, 50, 0.15)';
-    ctx.fill();
+                if (lives <= 0) {
+                    loseGame(currentMonth, item.label);
+                    return;
+                }
+            }
+            items.splice(i, 1);
+            continue;
+        }
 
-    // Círculo do personagem
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = bgColor;
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = borderColor;
-    ctx.stroke();
+        if (item.y > canvas.height + 40) {
+            items.splice(i, 1);
+        }
+    }
 
-    // Emoji central
-    ctx.font = '28px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(emoji, x, y + 1);
+    // Atualiza textos flutuantes
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.alpha -= dt * 1.1;
+        if (ft.alpha <= 0) {
+            floatingTexts.splice(i, 1);
+        }
+    }
 
-    // Nome acima
-    ctx.font = '700 14px Fredoka, sans-serif';
-    ctx.fillStyle = '#3f2e18';
-    ctx.fillText(name, x, y - radius - 18);
-
-    // Subtítulo/status abaixo
-    ctx.font = '600 11px Nunito, sans-serif';
-    ctx.fillStyle = '#785a32';
-    ctx.fillText(roleTag, x, y + radius + 22);
-
-    ctx.restore();
+    gustavoPulse += dt * 4;
+    updateHUD();
 }
 
 function draw() {
-    drawBackground();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Ondas de Paciência
-    for (const w of state.waves) {
-        ctx.save();
+    // Fundo decorativo suave (linhas de calendário/tempo)
+    ctx.strokeStyle = "rgba(245, 159, 0, 0.08)";
+    ctx.lineWidth = 2;
+    for (let y = 110; y < canvas.height; y += 80) {
         ctx.beginPath();
-        ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(245, 158, 11, ${w.alpha})`;
-        ctx.lineWidth = 4;
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
         ctx.stroke();
-        ctx.restore();
     }
 
-    // Personagens
-    drawCharacter(
-        leticia.x,
-        leticia.y,
-        leticia.radius,
-        "Letícia 🌻",
-        state.hugCooldown > 0 ? "Acolhendo..." : "Esperando com calma",
-        "#fef08a",
-        "#f59e0b",
-        "👩🏻"
-    );
+    // Gustavo lá no topo esperando tomar coragem (fica mais perto nos últimos meses!)
+    const ratio = Math.min(1, progress / 120);
+    const gustavoY = 118 + ratio * 35;
+    const scale = 1 + Math.sin(gustavoPulse) * 0.05;
 
-    const gustavoStatus = state.courage < 45
-        ? "Indeciso..."
-        : state.courage < 80
-            ? "Criando coragem..."
-            : "Pronto pro pedido! 💍";
+    ctx.save();
+    ctx.translate(canvas.width / 2, gustavoY);
+    ctx.scale(scale, scale);
 
-    drawCharacter(
-        gustavo.x,
-        gustavo.y,
-        gustavo.radius,
-        "Gustavo",
-        gustavoStatus,
-        "#e0f2fe",
-        "#0284c7",
-        "🧑🏻"
-    );
+    // Aura de amor crescendo
+    ctx.fillStyle = `rgba(252, 196, 25, ${0.18 + ratio * 0.25})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 32 + ratio * 12, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Itens e Dúvidas
-    for (const item of state.items) {
+    ctx.font = "34px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(ratio > 0.8 ? "🥹💍" : "🧑🏻", 0, -2);
+
+    ctx.font = "bold 12px Nunito, sans-serif";
+    ctx.fillStyle = "#5C4200";
+    ctx.fillText(ratio > 0.8 ? "Gustavo (Quase pedindo!)" : "Gustavo (Pensando...)", 0, 26);
+    ctx.restore();
+
+    // Desenha itens caindo
+    items.forEach(item => {
         ctx.save();
+        ctx.translate(item.x, item.y);
+
+        // Círculo de fundo para boa leitura no celular
         ctx.beginPath();
-        ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
-        ctx.fillStyle = item.positive ? '#ffffff' : '#f1f5f9';
+        ctx.arc(0, 0, item.radius, 0, Math.PI * 2);
+        ctx.fillStyle = item.type === 'bonus' ? "rgba(255, 249, 219, 0.95)" : "rgba(255, 235, 238, 0.95)";
         ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = item.positive ? '#fbbf24' : '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = item.type === 'bonus' ? "#FCC419" : "#FF8787";
         ctx.stroke();
 
-        ctx.font = '21px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(item.emoji, item.x, item.y + 1);
-
-        if (!item.positive && item.text) {
-            ctx.font = '700 10px Nunito, sans-serif';
-            ctx.fillStyle = '#475569';
-            ctx.fillText(item.text, item.x, item.y + item.radius + 11);
-        }
+        ctx.font = "24px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.emoji, 0, 1);
         ctx.restore();
+    });
+
+    // Desenha a Letícia (Jogadora)
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    if (player.invulnerable > 0 && Math.floor(player.invulnerable * 12) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
     }
 
-    // Partículas de texto
-    for (const p of state.particles) {
+    // Base luminosa
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFF3BF";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#F59F00";
+    ctx.stroke();
+
+    ctx.font = "32px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("👩🏻‍🎨", 0, -2);
+
+    // Etiqueta com nome
+    ctx.fillStyle = "#F59F00";
+    ctx.beginPath();
+    ctx.roundRect(-30, 22, 60, 18, 9);
+    ctx.fill();
+
+    ctx.fillStyle = "#3B2800";
+    ctx.font = "bold 11px Nunito, sans-serif";
+    ctx.fillText("Letícia 🌻", 0, 31);
+    ctx.restore();
+
+    // Desenha textos flutuantes
+    floatingTexts.forEach(ft => {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, p.alpha);
-        ctx.font = '700 14px Fredoka, sans-serif';
-        ctx.fillStyle = p.color;
-        ctx.textAlign = 'center';
-        ctx.fillText(p.text, p.x, p.y);
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = "800 14px Nunito, sans-serif";
+        ctx.fillStyle = ft.color;
+        ctx.textAlign = "center";
+        ctx.fillText(ft.text, ft.x, ft.y);
         ctx.restore();
-    }
+    });
 }
 
 function gameLoop(timestamp) {
-    if (gameState !== 'PLAYING') return;
-
+    if (!gameRunning) return;
     const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
     lastTime = timestamp;
 
     update(dt);
-    draw();
-
-    if (gameState === 'PLAYING') {
+    if (gameRunning) {
+        draw();
         animationId = requestAnimationFrame(gameLoop);
     }
 }
 
-// Renderiza cenário inicial atrás do modal
-draw();
+function loseGame(month, reason) {
+    gameRunning = false;
+    failMonthSpan.textContent = month;
+    gameoverReason.innerHTML = `O Gustavo travou com <strong>"${reason}"</strong> no <strong>mês ${month}</strong> e a paciência esgotou.`;
+    showScreen(gameoverScreen);
+}
+
+function winGame() {
+    gameRunning = false;
+    updateHUD();
+    showScreen(victoryScreen);
+}
