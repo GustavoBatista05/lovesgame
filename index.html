@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>365 Dias Até o "Sim" 🌻 | Gustavo & Letícia</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-wrapper">
+        <header class="game-header">
+            <div class="title-area">
+                <h1>🌻 365 Dias Até o "Sim"</h1>
+                <p class="subtitle">A jornada de paciência da Letícia até o Gustavo vencer a insegurança</p>
+            </div>
+            <div class="hud">
+                <div class="hud-box">
+                    <span class="hud-label">Calendário</span>
+                    <span id="month-display" class="hud-value">Mês 1 / 12</span>
+                </div>
+                <div class="hud-box">
+                    <span class="hud-label">Paciência da Letícia 💛</span>
+                    <div class="bar-container">
+                        <div id="patience-bar" class="bar-fill patience-fill" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <div class="hud-box">
+                    <span class="hud-label">Coragem do Gustavo 💪</span>
+                    <div class="bar-container">
+                        <div id="courage-bar" class="bar-fill courage-fill" style="width: 10%;"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="canvas-container">
+            <canvas id="gameCanvas" width="840" height="440"></canvas>
+
+            <!-- Tela Inicial -->
+            <div id="start-screen" class="overlay-screen active">
+                <div class="modal-card">
+                    <div class="badge">Capítulo Especial • Gustavo & Letícia</div>
+                    <h2>1 Ano de "Apenas Ficantes"</h2>
+                    <p>
+                        Você controla a <strong>Letícia</strong> 🌻. Durante 12 meses, o <strong>Gustavo</strong> ficou indeciso e inseguro, cercado de dúvidas na cabeça — enquanto vocês saíam, conversavam e se aproximavam cada vez mais.
+                    </p>
+                    <ul class="instructions-list">
+                        <li>🌻 <strong>Colete Girassóis, Carinho e Momentos Juntos</strong> para encher a barra de <em>Coragem do Gustavo</em>.</li>
+                        <li>💭 <strong>Desvie das Nuvens de Indecisão e Insegurança</strong> (ou use o <em>Abraço Paciente</em> com <strong>ESPAÇO</strong> para dissipá-las!).</li>
+                        <li>⌨️ <strong>Controles:</strong> Setas ⬆️ ⬇️ (ou W / S) para mover e <strong>ESPAÇO</strong> para enviar paciência e carinho.</li>
+                    </ul>
+                    <button id="start-btn" class="primary-btn">Começar os 12 Meses 💛</button>
+                </div>
+            </div>
+
+            <!-- Tela de Fim de Jogo (Paciência zerou) -->
+            <div id="gameover-screen" class="overlay-screen">
+                <div class="modal-card">
+                    <div class="badge warning">Ops... Muita Indecisão!</div>
+                    <h2>A paciência precisou de um respiro 😅</h2>
+                    <p id="gameover-reason">
+                        As dúvidas do Gustavo acumularam demais neste mês, mas na vida real a Letícia nunca desistiu!
+                    </p>
+                    <button id="retry-btn" class="primary-btn">Tentar Novamente 🌻</button>
+                </div>
+            </div>
+
+            <!-- Tela de Vitória (12 Meses concluídos) -->
+            <div id="victory-screen" class="overlay-screen">
+                <div class="modal-card victory-card">
+                    <div class="badge success">12 Meses Concluídos • 28/01/2023 💍</div>
+                    <h2>"Quer namorar comigo?" 💛</h2>
+                    <p class="story-text">
+                        Depois de 365 dias sendo "só ficantes", cada conversa, cada saída e toda a paciência da <strong>Letícia</strong> dissiparam cada insegurança do <strong>Gustavo</strong>.
+                    </p>
+                    <p class="story-text highlight">
+                        O que começou com calma virou namoro, virou noivado e agora caminha rumo ao altar! Obrigado por ter esperado por mim, minha Flor. 🌻✨
+                    </p>
+                    <div class="final-stats">
+                        <span id="final-score">Memórias Coletadas: 0</span>
+                    </div>
+                    <button id="replay-btn" class="primary-btn">Reviver Nossa História 🌻</button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="game-footer">
+            <div id="status-message" class="status-banner">
+                Mês 1: "A gente tá só ficando, sem pressa..." — Gustavo, pensando demais.
+            </div>
+            <div class="mobile-controls">
+                <button id="btn-up" class="ctrl-btn">⬆️</button>
+                <button id="btn-hug" class="ctrl-btn hug-btn">💛 Paciência (Espaço)</button>
+                <button id="btn-down" class="ctrl-btn">⬇️</button>
+            </div>
+        </footer>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
